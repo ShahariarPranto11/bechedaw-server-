@@ -12,6 +12,7 @@ import { toNodeHandler } from "better-auth/node";
 import { auth } from "./lib/auth.js";
 import { requireAuth } from "./middlewares/auth.middleware.js";
 import adminRouter from "./routes/admin.route.js";
+import aiRouter from "./routes/ai.route.js";
 import analyticsRouter from "./routes/analytics.route.js";
 import categoryRouter from "./routes/category.route.js";
 import listingRouter from "./routes/listing.route.js";
@@ -25,6 +26,9 @@ import uploadRouter from "./routes/upload.route.js";
 import userRouter from "./routes/user.route.js";
 
 const app: Express = express();
+
+// Trust first reverse proxy (Vercel/Render/Railway) so secure cookies work over HTTPS
+app.set("trust proxy", 1);
 
 const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:3000")
   .split(",")
@@ -85,6 +89,7 @@ app.get("/api/me", requireAuth, (req: Request, res: Response) => {
 });
 
 app.use("/api/admin", adminRouter);
+app.use("/api/ai", aiRouter);
 app.use("/api/analytics", analyticsRouter);
 app.use("/api/categories", categoryRouter);
 app.use("/api/listings", listingRouter);
