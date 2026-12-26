@@ -1,0 +1,91 @@
+import cookieParser from "cookie-parser";
+import cors from "cors";
+import express, {
+  type ErrorRequestHandler,
+  type Express,
+  type Request,
+  type Response,
+} from "express";
+import helmet from "helmet";
+import morgan from "morgan";
+import { toNodeHandler } from "better-auth/node";
+import { auth } from "./lib/auth.js";
+import { requireAuth } from "./middlewares/auth.middleware.js";
+import uploadRouter from "./routes/upload.route.js";
+
+const app: Express = express();
+
+const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:3000")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  }),
+);
+app.use(
+  cors({
+    origin: allowedOrigins.length ? allowedOrigins : ["http://localhost:3000"],
+    credentials: true,
+  }),
+);
+app.use(morgan("dev"));
+
+// Better Auth handler MUST be mounted BEFORE express.json()
+// Express 5 requires "*splat" instead of bare "*"
+app.all("/api/auth/*splat", toNodeHandler(auth));
+
+// Upload route uses its own larger JSON body limit for base64 image payloads
+app.use("/api/upload", uploadRouter);
+
+app.use(cookieParser());
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+app.get("/", (_req: Request, res: Response) => {
+  res.json({
+    success: true,
+    message: "Bechedaw API server is running",
+  });
+});
+
+app.get("/api/health", (_req: Request, res: Response) => {
+  res.json({
+    success: true,
+    status: "ok",
+    timestamp: new Date().toISOString(),
+  });
+});
+
+app.get("/api/me", requireAuth, (req: Request, res: Response) => {
+  res.json({
+    success: true,
+    user: req.user,
+  });
+});
+
+app.use((req: Request, res: Response) => {
+  res.status(404).json({
+    success: false,
+    message: `Route not found: ${req.method} ${req.originalUrl}`,
+  });
+});
+
+const errorHandler: ErrorRequestHandler = (
+  err: Error & { statusCode?: number },
+  _req,
+  res,
+  _next,
+) => {
+  const statusCode = err.statusCode || 500;
+  res.status(statusCode).json({
+    success: false,
+    message: err.message || "Internal server error",
+  });
+};
+
+app.use(errorHandler);
+
+export default app;
