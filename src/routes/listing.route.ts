@@ -9,6 +9,7 @@ import {
 import { Category } from "../models/category.model.js";
 import {
   LISTING_CONDITIONS,
+  LISTING_STATUSES,
   Listing,
   type ListingCondition,
 } from "../models/listing.model.js";
@@ -170,6 +171,68 @@ listingRouter.get("/", async (req: Request, res: Response, next) => {
     next(error);
   }
 });
+
+// Seller's own listings (all statuses) — approved sellers only
+listingRouter.get(
+  "/mine",
+  requireAuth,
+  requireApprovedSeller,
+  async (req: Request, res: Response, next) => {
+    try {
+      const filter: Record<string, unknown> = {
+        sellerId: new mongoose.Types.ObjectId(req.user!.id),
+      };
+      const statusParam =
+        typeof req.query.status === "string" ? req.query.status.trim() : "";
+      if (
+        statusParam &&
+        (LISTING_STATUSES as readonly string[]).includes(statusParam)
+      ) {
+        filter.status = statusParam;
+      }
+
+      const listings = await Listing.find(filter)
+        .sort({ createdAt: -1 })
+        .populate("categoryId", "_id name")
+        .lean();
+
+      res.json({ success: true, data: listings });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+listingRouter.get(
+  "/mine/:id",
+  requireAuth,
+  requireApprovedSeller,
+  async (req: Request, res: Response, next) => {
+    try {
+      const id = getSingleParam(req.params.id).trim();
+      if (!mongoose.isValidObjectId(id)) {
+        res.status(400).json({ success: false, message: "Invalid listing ID." });
+        return;
+      }
+
+      const listing = await Listing.findOne({
+        _id: id,
+        sellerId: req.user!.id,
+      })
+        .populate("categoryId", "_id name")
+        .lean();
+
+      if (!listing) {
+        res.status(404).json({ success: false, message: "Listing not found." });
+        return;
+      }
+
+      res.json({ success: true, data: listing });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
 
 // Single listing details — increments views on public view and attaches seller rating stats
 listingRouter.get("/:id", async (req: Request, res: Response, next) => {
@@ -416,6 +479,14 @@ listingRouter.patch(
         return;
       }
 
+      if (listing.status === "sold") {
+        res.status(409).json({
+          success: false,
+          message: "Sold listings cannot be edited to protect order history.",
+        });
+        return;
+      }
+
       const body = req.body as {
         title?: unknown;
         description?: unknown;
@@ -495,6 +566,11 @@ listingRouter.patch(
           return;
         }
         listing.images = validImages;
+      }
+
+      // Rejected listings are resubmitted for moderation after edits
+      if (listing.status === "rejected") {
+        listing.status = "pending";
       }
 
       await listing.save();
