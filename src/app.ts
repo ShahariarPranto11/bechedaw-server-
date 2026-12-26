@@ -11,7 +11,16 @@ import morgan from "morgan";
 import { toNodeHandler } from "better-auth/node";
 import { auth } from "./lib/auth.js";
 import { requireAuth } from "./middlewares/auth.middleware.js";
+import categoryRouter from "./routes/category.route.js";
+import listingRouter from "./routes/listing.route.js";
+import orderRouter from "./routes/order.route.js";
+import paymentRouter, {
+  stripeWebhookHandler,
+} from "./routes/payment.route.js";
+import reviewRouter from "./routes/review.route.js";
+import sellerApplicationRouter from "./routes/seller-application.route.js";
 import uploadRouter from "./routes/upload.route.js";
+import userRouter from "./routes/user.route.js";
 
 const app: Express = express();
 
@@ -40,6 +49,13 @@ app.all("/api/auth/*splat", toNodeHandler(auth));
 // Upload route uses its own larger JSON body limit for base64 image payloads
 app.use("/api/upload", uploadRouter);
 
+// Stripe webhook requires the raw body BEFORE express.json()
+app.post(
+  "/api/payments/webhook",
+  express.raw({ type: "application/json" }),
+  stripeWebhookHandler,
+);
+
 app.use(cookieParser());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -65,6 +81,14 @@ app.get("/api/me", requireAuth, (req: Request, res: Response) => {
     user: req.user,
   });
 });
+
+app.use("/api/categories", categoryRouter);
+app.use("/api/listings", listingRouter);
+app.use("/api/orders", orderRouter);
+app.use("/api/payments", paymentRouter);
+app.use("/api/reviews", reviewRouter);
+app.use("/api/users", userRouter);
+app.use("/api/seller-applications", sellerApplicationRouter);
 
 app.use((req: Request, res: Response) => {
   res.status(404).json({
