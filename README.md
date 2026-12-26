@@ -2,6 +2,8 @@
 
 Express.js + TypeScript + MongoDB backend API for **Bechedaw.com**, a full-stack, role-based community marketplace for pre-owned goods.
 
+- **Live API URL**: [https://bechedaw-server-tau.vercel.app](https://bechedaw-server-tau.vercel.app)
+- **Live Frontend URL**: [https://bechedaw-client-bice.vercel.app](https://bechedaw-client-bice.vercel.app)
 - **Frontend Repository**: [bechedaw-client](https://github.com/ShahariarPranto11/bechedaw-client)
 
 ---

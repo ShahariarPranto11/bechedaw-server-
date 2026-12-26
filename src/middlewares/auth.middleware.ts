@@ -1,6 +1,16 @@
 import type { NextFunction, Request, Response } from "express";
 import { fromNodeHeaders } from "better-auth/node";
-import { auth, type UserRole } from "../lib/auth.js";
+import { auth, type AuthSession, type UserRole } from "../lib/auth.js";
+
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace Express {
+    interface Request {
+      user?: AuthSession["user"];
+      session?: AuthSession["session"];
+    }
+  }
+}
 
 export const requireAuth = async (
   req: Request,

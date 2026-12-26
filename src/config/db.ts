@@ -10,6 +10,7 @@ const getDbConfig = () => {
 
 let mongoClient: MongoClient | null = null;
 let mongoDb: Db | null = null;
+let connectPromise: Promise<boolean> | null = null;
 
 export const getMongoClient = (): MongoClient => {
   if (!mongoClient) {
@@ -33,6 +34,13 @@ export const getMongoDb = (): Db => {
 };
 
 export const connectDB = async (): Promise<boolean> => {
+  if (mongoose.connection.readyState === 1) {
+    return true;
+  }
+  if (connectPromise) {
+    return connectPromise;
+  }
+
   const { uri, dbName } = getDbConfig();
 
   if (!uri) {
@@ -40,21 +48,29 @@ export const connectDB = async (): Promise<boolean> => {
     return false;
   }
 
-  try {
-    mongoose.set("strictQuery", true);
+  connectPromise = (async () => {
+    try {
+      mongoose.set("strictQuery", true);
 
-    const [conn] = await Promise.all([
-      mongoose.connect(uri, { dbName }),
-      getMongoClient().connect(),
-    ]);
+      const [conn] = await Promise.all([
+        mongoose.connect(uri, { dbName }),
+        getMongoClient().connect(),
+      ]);
 
-    console.log(
-      `MongoDB connected: ${conn.connection.host} (db: ${dbName})`,
-    );
-    return true;
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error("MongoDB connection error:", message);
-    process.exit(1);
-  }
+      console.log(
+        `MongoDB connected: ${conn.connection.host} (db: ${dbName})`,
+      );
+      return true;
+    } catch (error) {
+      connectPromise = null;
+      const message = error instanceof Error ? error.message : String(error);
+      console.error("MongoDB connection error:", message);
+      if (!process.env.VERCEL) {
+        process.exit(1);
+      }
+      throw error;
+    }
+  })();
+
+  return connectPromise;
 };

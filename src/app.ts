@@ -9,6 +9,7 @@ import express, {
 import helmet from "helmet";
 import morgan from "morgan";
 import { toNodeHandler } from "better-auth/node";
+import { connectDB } from "./config/db.js";
 import { auth } from "./lib/auth.js";
 import { requireAuth } from "./middlewares/auth.middleware.js";
 import adminRouter from "./routes/admin.route.js";
@@ -47,6 +48,16 @@ app.use(
   }),
 );
 app.use(morgan("dev"));
+
+// Ensure MongoDB connection is ready in serverless (Vercel) environments
+app.use(async (_req, _res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
 
 // Better Auth handler MUST be mounted BEFORE express.json()
 // Express 5 requires "*splat" instead of bare "*"
