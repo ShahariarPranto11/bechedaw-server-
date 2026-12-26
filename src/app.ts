@@ -11,6 +11,8 @@ import morgan from "morgan";
 import { toNodeHandler } from "better-auth/node";
 import { auth } from "./lib/auth.js";
 import { requireAuth } from "./middlewares/auth.middleware.js";
+import adminRouter from "./routes/admin.route.js";
+import analyticsRouter from "./routes/analytics.route.js";
 import categoryRouter from "./routes/category.route.js";
 import listingRouter from "./routes/listing.route.js";
 import orderRouter from "./routes/order.route.js";
@@ -82,6 +84,8 @@ app.get("/api/me", requireAuth, (req: Request, res: Response) => {
   });
 });
 
+app.use("/api/admin", adminRouter);
+app.use("/api/analytics", analyticsRouter);
 app.use("/api/categories", categoryRouter);
 app.use("/api/listings", listingRouter);
 app.use("/api/orders", orderRouter);
